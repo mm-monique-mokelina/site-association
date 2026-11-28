@@ -45,6 +45,31 @@ function useTable<T>(table: string, order = "created_at") {
   });
 }
 
+function TodoBanner({ go }: { go: (t: Tab) => void }) {
+  const qc = useQueryClient();
+  const done = useQuery({ queryKey: ["admin", "todo_pv"], queryFn: async () => (await supabase.from("site_settings").select("value").eq("key", "todo_pv_done").maybeSingle()).data?.value === "1" });
+  if (done.data !== false) return null;
+  const finish = async () => {
+    if (!window.confirm("Le PV d'ouverture de l'antenne France est signé et déposé dans « Documents de la Fondation » ?")) return;
+    await supabase.from("site_settings").upsert({ key: "todo_pv_done", value: "1" });
+    qc.invalidateQueries({ queryKey: ["admin", "todo_pv"] });
+  };
+  return (
+    <div className="container-page pt-6">
+      <div className="todo-blink rounded-xl border-2 border-destructive bg-destructive/10 p-4 text-sm">
+        <p className="font-semibold text-destructive">🔴 À faire : faire signer le procès-verbal d'ouverture de l'antenne France</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Compléter les parties en rouge du PV (date, lieu, adresse à Pantin, membres à désigner).</li>
+          <li>Le faire signer par le Président du CA et le/la secrétaire de séance, en 3 exemplaires.</li>
+          <li>Le déposer dans <button onClick={() => go("docs")} className="font-semibold text-primary underline">Documents de la Fondation</button>, dossier « Statuts et règlement intérieur ».</li>
+          <li>Ensuite : déclaration à la préfecture de la Seine-Saint-Denis (voir <button onClick={() => go("grants")} className="font-semibold text-primary underline">Subventions et calendrier</button>, ligne « Prérequis »).</li>
+        </ol>
+        <button onClick={finish} className="mt-3 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">C'est fait</button>
+      </div>
+    </div>
+  );
+}
+
 function Page() {
   const { session, loading, isAdmin } = useMe();
   const [tab, setTab] = useState<Tab>("dash");
@@ -62,6 +87,7 @@ function Page() {
   return (
     <>
       <PageHero title="Administration" />
+      <TodoBanner go={setTab} />
       <div className="container-page grid gap-6 py-8 lg:grid-cols-[240px_1fr]">
         <nav className="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Menu administration">
           {TABS.map((t) => (

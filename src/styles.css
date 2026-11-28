@@ -125,3 +125,8 @@
 }
 
 @theme inline { --color-flag-blue: #007fff; --color-flag-red: #ce1126; --color-flag-yellow: #f7d618; --color-flag-fr-blue: #002395; --color-flag-white: #ffffff; }
+
+/* Rappel clignotant de l'espace administration */
+@keyframes todo-blink { 0%, 100% { box-shadow: 0 0 0 0 rgb(224 40 40 / 0.55); border-color: rgb(200 30 30); } 50% { box-shadow: 0 0 0 8px rgb(224 40 40 / 0); border-color: rgb(255 160 160); } }
+.todo-blink { animation: todo-blink 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .todo-blink { animation: none; } }
