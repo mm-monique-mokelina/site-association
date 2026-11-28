@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActionsRouteImport } from './routes/actions'
 import { Route as AdhesionRouteImport } from './routes/adhesion'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as BenevoleRouteImport } from './routes/benevole'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ConnexionRouteImport } from './routes/connexion'
@@ -43,6 +44,11 @@ const AdhesionRoute = AdhesionRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgendaRoute = AgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BenevoleRoute = BenevoleRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/actions': typeof ActionsRoute
   '/adhesion': typeof AdhesionRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/benevole': typeof BenevoleRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/actions': typeof ActionsRoute
   '/adhesion': typeof AdhesionRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/benevole': typeof BenevoleRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/actions': typeof ActionsRoute
   '/adhesion': typeof AdhesionRoute
   '/admin': typeof AdminRoute
+  '/agenda': typeof AgendaRoute
   '/benevole': typeof BenevoleRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/actions'
     | '/adhesion'
     | '/admin'
+    | '/agenda'
     | '/benevole'
     | '/confidentialite'
     | '/connexion'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/actions'
     | '/adhesion'
     | '/admin'
+    | '/agenda'
     | '/benevole'
     | '/confidentialite'
     | '/connexion'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/actions'
     | '/adhesion'
     | '/admin'
+    | '/agenda'
     | '/benevole'
     | '/confidentialite'
     | '/connexion'
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   ActionsRoute: typeof ActionsRoute
   AdhesionRoute: typeof AdhesionRoute
   AdminRoute: typeof AdminRoute
+  AgendaRoute: typeof AgendaRoute
   BenevoleRoute: typeof BenevoleRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ConnexionRoute: typeof ConnexionRoute
@@ -253,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agenda': {
+      id: '/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AgendaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/benevole': {
@@ -340,6 +360,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActionsRoute: ActionsRoute,
   AdhesionRoute: AdhesionRoute,
   AdminRoute: AdminRoute,
+  AgendaRoute: AgendaRoute,
   BenevoleRoute: BenevoleRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ConnexionRoute: ConnexionRoute,

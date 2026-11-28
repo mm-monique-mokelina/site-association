@@ -5,6 +5,7 @@ export const en: Dict = {
   "nav.actions": "Our goal",
   "nav.franceCongo": "France & Congo (DRC)",
   "nav.news": "News",
+  "nav.agenda": "Calendar",
   "nav.donate": "Donate",
   "nav.volunteer": "Volunteer & partner",
   "nav.join": "Join",

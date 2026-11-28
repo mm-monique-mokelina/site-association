@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { LayoutDashboard, UserCheck, Users, Wallet, Mail, HandHeart, FolderLock, Settings, ArrowLeft, Upload, MapPin, CalendarClock } from "lucide-react";
+import { LayoutDashboard, UserCheck, Users, Wallet, Mail, HandHeart, FolderLock, Settings, ArrowLeft, Upload, MapPin, CalendarClock, BellRing, CalendarDays, Newspaper, Download, MessageCircle, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { seo } from "@/lib/seo";
-import { useMe, safeFileName, type Member } from "@/lib/auth";
+import { useMe, safeFileName, uploadMedia, type Member } from "@/lib/auth";
+import { useSiteData } from "@/lib/content";
+import { lateMonths, monthName, monthlyFee, reminderText, waNumber } from "@/lib/fees";
 import { ASSOCIATION_FOLDERS } from "@/lib/labels";
 import { PageHero } from "@/components/site/RichText";
 import { Field, inputClass } from "@/components/forms/Fields";
@@ -17,15 +19,18 @@ export const Route = createFileRoute("/admin")({
   component: Page,
 });
 
-type Tab = "dash" | "pending" | "members" | "reps" | "payments" | "messages" | "volunteers" | "grants" | "docs" | "settings";
+type Tab = "dash" | "pending" | "members" | "reps" | "payments" | "reminders" | "messages" | "volunteers" | "agenda" | "news" | "grants" | "docs" | "settings";
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "dash", label: "Tableau de bord", icon: LayoutDashboard },
   { id: "pending", label: "Adhésions à valider", icon: UserCheck },
   { id: "members", label: "Membres", icon: Users },
   { id: "reps", label: "Représentants Kinshasa", icon: MapPin },
   { id: "payments", label: "Cotisations et paiements", icon: Wallet },
+  { id: "reminders", label: "Rappels de cotisation", icon: BellRing },
   { id: "messages", label: "Messages", icon: Mail },
   { id: "volunteers", label: "Bénévoles et partenaires", icon: HandHeart },
+  { id: "agenda", label: "Agenda", icon: CalendarDays },
+  { id: "news", label: "Actualités", icon: Newspaper },
   { id: "grants", label: "Subventions et calendrier", icon: CalendarClock },
   { id: "docs", label: "Documents de la Fondation", icon: FolderLock },
   { id: "settings", label: "Réglages du site", icon: Settings },
@@ -102,6 +107,9 @@ function Page() {
           {tab === "members" && <MembersTab />}
           {tab === "reps" && <RepsTab />}
           {tab === "payments" && <PaymentsTab />}
+          {tab === "reminders" && <RemindersTab />}
+          {tab === "agenda" && <AgendaTab />}
+          {tab === "news" && <NewsTab />}
           {tab === "messages" && <MessagesTab />}
           {tab === "volunteers" && <VolunteersTab />}
           {tab === "grants" && <GrantsTab />}
@@ -122,26 +130,65 @@ function Dashboard({ go }: { go: (t: Tab) => void }) {
   const pays = useTable<Payment>("payments");
   const msgs = useTable<{ handled: boolean }>("contact_messages");
   const vols = useTable<{ handled: boolean }>("volunteer_requests");
-  const cards: { label: string; n: number; tab: Tab }[] = [
-    { label: "Adhésions à valider", n: (members.data ?? []).filter((m) => m.status === "pending").length, tab: "pending" },
-    { label: "Paiements à confirmer", n: (pays.data ?? []).filter((p) => p.status === "pending").length, tab: "payments" },
+  const pledges = useTable<{ handled: boolean }>("donation_pledges");
+  const all = members.data ?? [];
+  const P = pays.data ?? [];
+  const active = all.filter((m) => m.status === "validated" || m.status === "founder");
+  const late = active.filter((m) => lateMonths(m, P).length > 0).length;
+  const now = new Date();
+  const thisMonth = P.filter((p) => p.status === "validated" && new Date(p.paid_at).getMonth() === now.getMonth() && new Date(p.paid_at).getFullYear() === now.getFullYear());
+  const sums: Record<string, number> = {};
+  for (const p of thisMonth) sums[p.currency] = (sums[p.currency] ?? 0) + Number(p.amount);
+  const sumTxt = Object.entries(sums).map(([c, v]) => `${v.toFixed(0)} ${c === "EUR" ? "€" : c}`).join(" + ") || "0";
+  const cards: { label: string; n: number | string; tab: Tab; alert?: boolean }[] = [
+    { label: "Adhésions à valider", n: all.filter((m) => m.status === "pending").length, tab: "pending" },
+    { label: "Paiements à confirmer", n: P.filter((p) => p.status === "pending").length, tab: "payments" },
+    { label: "Cotisations à relancer", n: late, tab: "reminders" },
+    { label: "Nouvelles démissions", n: all.filter((m) => m.status === "resigned" && !m.resign_seen).length, tab: "members", alert: true },
     { label: "Messages non traités", n: (msgs.data ?? []).filter((m) => !m.handled).length, tab: "messages" },
     { label: "Bénévoles et partenaires", n: (vols.data ?? []).filter((m) => !m.handled).length, tab: "volunteers" },
-    { label: "Membres validés", n: (members.data ?? []).filter((m) => m.status === "validated").length, tab: "members" },
+    { label: "Promesses de don à traiter", n: (pledges.data ?? []).filter((m) => !m.handled).length, tab: "volunteers" },
+    { label: `Cotisations reçues en ${monthName(now.getFullYear() * 12 + now.getMonth())}`, n: sumTxt, tab: "payments" },
+    { label: "Membres actifs — France", n: active.filter((m) => m.country === "FR").length, tab: "members" },
+    { label: "Membres actifs — Congo (RDC)", n: active.filter((m) => m.country === "CD").length, tab: "members" },
+    { label: "Membres effectifs / sympathisants", n: `${active.filter((m) => m.category === "effectif").length} / ${active.filter((m) => m.category !== "effectif").length}`, tab: "members" },
   ];
   return (
     <>
-      <H>Tableau de bord</H>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="text-2xl font-semibold text-primary">Tableau de bord</h2>
+        <Button variant="outline" size="sm" className="ml-auto" disabled={!members.data} onClick={() => exportMembers(all, P)}><Download />Exporter les membres (Excel)</Button>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((c) => (
-          <button key={c.label} onClick={() => go(c.tab)} className="rounded-2xl border bg-card p-5 text-left shadow-soft hover:border-primary">
-            <p className="font-display text-4xl font-semibold text-primary">{c.n}</p>
+          <button key={c.label} onClick={() => go(c.tab)} className={`rounded-2xl border bg-card p-5 text-left shadow-soft hover:border-primary ${c.alert && c.n ? "border-destructive" : ""}`}>
+            <p className={`font-display text-4xl font-semibold ${c.alert && c.n ? "text-destructive" : "text-primary"}`}>{c.n}</p>
             <p className="mt-1 text-sm text-muted-foreground">{c.label}</p>
           </button>
         ))}
       </div>
     </>
   );
+}
+
+const STATUS_LABEL: Record<string, string> = { pending: "En attente", validated: "Validé", refused: "Refusé", founder: "Fondateur · à compléter", resigned: "Démissionnaire" };
+
+/** Liste des membres en CSV lisible par Excel (séparateur ;). */
+function exportMembers(list: Member[], pays: Payment[]) {
+  const last = (id: string) => pays.filter((p) => p.member_id === id && p.status === "validated").map((p) => p.paid_at).sort().pop() ?? "";
+  const head = ["Nom", "Prénom", "Pays", "Ville", "Catégorie", "Statut", "Email", "Téléphone", "Inscrit le", "Validé le", "Dernière cotisation confirmée", "Démission le"];
+  const d = (v?: string | null) => (v ? new Date(v).toLocaleDateString("fr-FR") : "");
+  const rows = [...list].sort((a, b) => a.last_name.localeCompare(b.last_name, "fr")).map((m) => [
+    m.last_name, m.first_name, m.country === "CD" ? "Congo (RDC)" : "France", m.city, m.category === "effectif" ? "Effectif" : "Sympathisant",
+    STATUS_LABEL[m.status] ?? m.status, m.email ?? "", m.phone, d(m.created_at), d(m.validated_at), d(last(m.id)), d(m.resigned_at),
+  ]);
+  const esc = (v: string) => { const t = String(v ?? "").replace(/"/g, '""'); return /^[=+\-@]/.test(t) ? `"'${t}"` : `"${t}"`; };
+  const csv = "\uFEFF" + [head, ...rows].map((r) => r.map(esc).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `membres-FMM-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 function PendingMembers() {
@@ -181,7 +228,9 @@ function MembersTab() {
   const filtered = (members.data ?? [])
     .filter((m) => `${m.first_name} ${m.last_name} ${m.email ?? ""}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.last_name.localeCompare(b.last_name, "fr") || a.first_name.localeCompare(b.first_name, "fr"));
-  const statusLabel: Record<string, string> = { pending: "En attente", validated: "Validé", refused: "Refusé", founder: "Fondateur · à compléter" };
+  const statusLabel = STATUS_LABEL;
+  const resigned = (members.data ?? []).filter((m) => m.status === "resigned" && !m.resign_seen);
+  const seen = async (id: string) => { await supabase.from("members").update({ resign_seen: true }).eq("id", id); members.refetch(); };
   const groups: { country: "FR" | "CD"; title: string }[] = [{ country: "FR", title: "France" }, { country: "CD", title: "Congo (RDC)" }];
   return (
     <>
@@ -191,6 +240,19 @@ function MembersTab() {
         <Button variant="outline" onClick={() => setAdding((v) => !v)}>Ajouter une fiche</Button>
       </div>
       {adding && <AddMember onDone={() => { setAdding(false); members.refetch(); }} />}
+      {resigned.length > 0 && (
+        <section className="mb-6 rounded-xl border-2 border-destructive bg-destructive/5 p-4">
+          <h3 className="mb-2 font-semibold text-destructive">Démissions reçues</h3>
+          <ul className="space-y-2 text-sm">
+            {resigned.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center gap-3">
+                <span className="flex-1"><strong>{m.last_name} {m.first_name}</strong> · le {m.resigned_at ? fmt(m.resigned_at) : "?"}{m.resign_reason ? ` · motif : « ${m.resign_reason} »` : " · sans motif"}</span>
+                <Button size="sm" variant="outline" onClick={() => seen(m.id)}>Bien noté</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="space-y-8">
         {groups.map((g) => {
           const list = filtered.filter((m) => m.country === g.country);
@@ -286,6 +348,19 @@ function MemberSheet({ member: initial, back }: { member: Member; back: () => vo
     await supabase.from("member_files").delete().eq("id", file.id);
     files.refetch();
   };
+  const [delErr, setDelErr] = useState("");
+  const removeMember = async () => {
+    if (!window.confirm(`Supprimer définitivement ${fullName(member)} ?\n\nLa fiche, ses documents, sa photo, ses cotisations et son compte de connexion seront effacés. Impossible de revenir en arrière.`)) return;
+    setBusy(true);
+    const paths = [...(files.data ?? []).map((f) => f.file_path), ...(member.photo_path ? [member.photo_path] : [])];
+    const listed = await supabase.storage.from("member-files").list(member.id, { limit: 1000 });
+    for (const o of listed.data ?? []) paths.push(`${member.id}/${o.name}`);
+    if (paths.length) await supabase.storage.from("member-files").remove([...new Set(paths)]);
+    const { error } = await supabase.rpc("admin_delete_member", { _mid: member.id });
+    setBusy(false);
+    if (error) { setDelErr("Suppression impossible : " + error.message); return; }
+    back();
+  };
   return (
     <>
       <Button variant="ghost" onClick={back} className="mb-4"><ArrowLeft />Retour à la liste</Button>
@@ -302,7 +377,8 @@ function MemberSheet({ member: initial, back }: { member: Member; back: () => vo
             <Field label="Ville"><input name="city" defaultValue={member.city} className={inputClass} /></Field>
             <Field label="Pays"><select name="country" defaultValue={member.country} className={inputClass}><option value="FR">France</option><option value="CD">Congo (RDC)</option></select></Field>
             <Field label="Catégorie"><select name="category" defaultValue={member.category} className={inputClass}><option value="effectif">Effectif</option><option value="sympathisant">Sympathisant</option></select></Field>
-            <Field label="Statut"><select name="status" defaultValue={member.status} className={inputClass}><option value="pending">En attente</option><option value="validated">Validé</option><option value="refused">Refusé</option><option value="founder">Fondateur · à compléter</option></select></Field>
+            <Field label="Statut"><select name="status" defaultValue={member.status} className={inputClass}><option value="pending">En attente</option><option value="validated">Validé</option><option value="refused">Refusé</option><option value="founder">Fondateur · à compléter</option><option value="resigned">Démissionnaire</option></select></Field>
+            {member.status === "resigned" && <p className="rounded-md bg-destructive/10 p-2 text-xs sm:col-span-2">Démission le {member.resigned_at ? fmt(member.resigned_at) : "?"}{member.resign_reason ? ` · motif : « ${member.resign_reason} »` : ""}</p>}
             <p className="text-xs text-muted-foreground sm:col-span-2">Compte relié : {member.user_id ? "oui" : "non"} · Consentement documents : {member.documents_consent_at ? `oui, le ${fmt(member.documents_consent_at)}` : "pas encore"}</p>
             {err && <p role="alert" className="text-sm text-destructive sm:col-span-2">{err}</p>}
             <Button type="submit" className="sm:col-span-2">{saved ? "Enregistré ✓" : "Enregistrer"}</Button>
@@ -320,6 +396,12 @@ function MemberSheet({ member: initial, back }: { member: Member; back: () => vo
             <div className="sm:col-span-2"><Field label="Fichier (PDF ou photo)"><input name="file" type="file" required accept=".pdf,image/*" className={inputClass} /></Field></div>
             <Button type="submit" disabled={busy} className="sm:col-span-2">{busy ? "Envoi…" : "Ajouter"}</Button>
           </form>
+          <section className="rounded-xl border border-destructive/40 p-4">
+            <h3 className="mb-2 font-semibold text-destructive">Supprimer ce membre</h3>
+            <p className="mb-3 text-xs text-muted-foreground">Efface la fiche, les documents, la photo, les cotisations et le compte de connexion. Définitif.</p>
+            {delErr && <p role="alert" className="mb-2 text-sm text-destructive">{delErr}</p>}
+            <Button variant="destructive" disabled={busy} onClick={removeMember}>Supprimer ce membre</Button>
+          </section>
         </div>
       </div>
     </>
@@ -593,6 +675,7 @@ const SETTINGS: { key: string; label: string; help?: string }[] = [
   { key: "contact_phone_cd", label: "Téléphone affiché — Congo (RDC)" },
   { key: "whatsapp_number_cd", label: "WhatsApp Congo (RDC) (format international sans +, ex. 243890704411)" },
   { key: "contact_email", label: "Email de contact" },
+  { key: "private_whatsapp_group", label: "Lien d'invitation du groupe WhatsApp des membres", help: "Commence par https://chat.whatsapp.com/ — visible seulement par les membres validés, dans leur espace." },
   { key: "fee_fr_join", label: "France — droit d'adhésion (€)" },
   { key: "fee_fr_monthly", label: "France — mensualité membre effectif (€)" },
   { key: "fee_fr_sym", label: "France — mensualité minimum sympathisant (€)" },
@@ -625,6 +708,157 @@ function SettingsTab() {
         ))}
         <Button type="submit" className="sm:col-span-2">{saved ? "Enregistré ✓" : "Enregistrer les réglages"}</Button>
       </form>
+    </>
+  );
+}
+
+function RemindersTab() {
+  const members = useTable<Member>("members");
+  const pays = useTable<Payment>("payments");
+  const { s } = useSiteData();
+  const [copied, setCopied] = useState("");
+  const [sent, setSent] = useState<Record<string, boolean>>({});
+  const list = (members.data ?? [])
+    .map((m) => ({ m, late: lateMonths(m, pays.data ?? []) }))
+    .filter((r) => r.late.length > 0)
+    .sort((a, b) => b.late.length - a.late.length || a.m.last_name.localeCompare(b.m.last_name, "fr"));
+  const copy = async (id: string, text: string) => { await navigator.clipboard.writeText(text); setCopied(id); setTimeout(() => setCopied(""), 2000); };
+  return (
+    <>
+      <H>Rappels de cotisation</H>
+      <p className="mb-4 rounded-md bg-gold/10 p-3 text-sm">
+        Membres validés dont la mensualité du mois n'est pas encore déclarée (d'après la date de leur dernière mensualité). Un clic ouvre WhatsApp ou ta messagerie avec le message déjà écrit : tu relis, puis tu envoies. Le membre voit aussi un bandeau de rappel dans son espace.
+      </p>
+      {!list.length && <p className="text-muted-foreground">Tout le monde est à jour. 👏</p>}
+      <ul className="space-y-3">
+        {list.map(({ m, late }) => {
+          const text = reminderText(m, late, monthlyFee(m, s));
+          const wa = waNumber(m.phone, m.country);
+          return (
+            <li key={m.id} className={`rounded-xl border p-4 ${sent[m.id] ? "bg-muted/40" : "bg-card"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Flag country={m.country} className="h-3 w-4 rounded-[2px]" />
+                <strong>{m.last_name} {m.first_name}</strong>
+                <span className="text-sm text-muted-foreground">· {m.category === "effectif" ? "Effectif" : "Sympathisant"} · {late.length} mois : {late.map(monthName).join(", ")}</span>
+              </div>
+              <p className="mt-2 rounded-md bg-muted p-3 text-sm">{text}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {wa && <Button size="sm" asChild onClick={() => setSent((x) => ({ ...x, [m.id]: true }))}><a href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp</a></Button>}
+                {m.email && <Button size="sm" variant="outline" asChild onClick={() => setSent((x) => ({ ...x, [m.id]: true }))}><a href={`mailto:${m.email}?subject=${encodeURIComponent("Rappel de cotisation — Fondation Monique Mokelina")}&body=${encodeURIComponent(text)}`}><Mail />Mail</a></Button>}
+                <Button size="sm" variant="ghost" onClick={() => copy(m.id, text)}><Copy />{copied === m.id ? "Copié ✓" : "Copier le message"}</Button>
+                {!wa && !m.email && <span className="text-xs text-destructive">Pas de téléphone ni d'email sur la fiche.</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+type Ev = { id: string; title: string; starts_on: string; time_label: string; place: string; country: "FR" | "CD"; description: string; published: boolean };
+function AgendaTab() {
+  const qc = useQueryClient();
+  const evs = useQuery({ queryKey: ["admin", "events"], queryFn: async () => ((await supabase.from("events").select("*").order("starts_on", { ascending: false })).data ?? []) as Ev[] });
+  const [edit, setEdit] = useState<Ev | null>(null);
+  const [err, setErr] = useState("");
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["admin", "events"] }); qc.invalidateQueries({ queryKey: ["events-public"] }); };
+  const save = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const row = { title: String(f.get("title")).trim(), starts_on: String(f.get("starts_on")), time_label: String(f.get("time_label")).trim(), place: String(f.get("place")).trim(), country: String(f.get("country")), description: String(f.get("description")).trim(), published: f.get("published") === "on" };
+    const { error } = edit ? await supabase.from("events").update(row).eq("id", edit.id) : await supabase.from("events").insert(row);
+    if (error) { setErr("Enregistrement impossible."); return; }
+    setErr(""); setEdit(null); form.reset(); refresh();
+  };
+  const remove = async (ev: Ev) => { if (!window.confirm(`Supprimer « ${ev.title} » de l'agenda ?`)) return; await supabase.from("events").delete().eq("id", ev.id); refresh(); };
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <>
+      <H>Agenda</H>
+      <p className="mb-4 text-sm text-muted-foreground">Les rendez-vous publiés s'affichent sur la page publique « Agenda ». Les dates passées passent automatiquement dans « Déjà passés ».</p>
+      <form key={edit?.id ?? "new"} onSubmit={save} className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
+        <h3 className="font-semibold text-primary sm:col-span-2">{edit ? "Modifier le rendez-vous" : "Ajouter un rendez-vous"}</h3>
+        <div className="sm:col-span-2"><Field label="Titre"><input name="title" required maxLength={200} defaultValue={edit?.title} className={inputClass} /></Field></div>
+        <Field label="Date"><input name="starts_on" type="date" required defaultValue={edit?.starts_on} className={inputClass} /></Field>
+        <Field label="Heure (facultatif, ex. 14h – 17h)"><input name="time_label" maxLength={60} defaultValue={edit?.time_label} className={inputClass} /></Field>
+        <Field label="Lieu"><input name="place" maxLength={200} defaultValue={edit?.place} className={inputClass} /></Field>
+        <Field label="Pays"><select name="country" defaultValue={edit?.country ?? "CD"} className={inputClass}><option value="CD">Congo (RDC)</option><option value="FR">France</option></select></Field>
+        <div className="sm:col-span-2"><Field label="Description"><textarea name="description" rows={3} maxLength={4000} defaultValue={edit?.description} className={inputClass} /></Field></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={edit?.published ?? true} className="size-4 accent-primary" /> Publié sur le site</label>
+        {err && <p role="alert" className="text-sm text-destructive sm:col-span-2">{err}</p>}
+        <div className="flex gap-2 sm:col-span-2"><Button type="submit">{edit ? "Enregistrer" : "Ajouter"}</Button>{edit && <Button type="button" variant="ghost" onClick={() => setEdit(null)}>Annuler</Button>}</div>
+      </form>
+      <ul className="space-y-2">
+        {(evs.data ?? []).map((ev) => (
+          <li key={ev.id} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${ev.starts_on < today ? "opacity-60" : ""}`}>
+            <Flag country={ev.country} className="h-3 w-4 rounded-[2px]" />
+            <span className="flex-1"><strong>{fmt(ev.starts_on)}</strong> {ev.time_label && `· ${ev.time_label}`} · {ev.title} {ev.place && `· ${ev.place}`} {!ev.published && <em className="text-muted-foreground">(non publié)</em>}</span>
+            <Button size="sm" variant="outline" onClick={() => { setEdit(ev); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Modifier</Button>
+            <Button size="sm" variant="ghost" onClick={() => remove(ev)}>Supprimer</Button>
+          </li>
+        ))}
+        {!evs.data?.length && <p className="text-muted-foreground">Aucun rendez-vous pour l'instant.</p>}
+      </ul>
+    </>
+  );
+}
+
+type NewsRow = { id: string; title: string; excerpt: string; body: string; image_url: string; is_public: boolean; published: boolean; published_at: string; place: "CD" | "FR" | "ALL" };
+const PLACE_LABEL = { CD: "Nouvelles de Kinshasa / RDC", FR: "France", ALL: "Général" } as const;
+function NewsTab() {
+  const qc = useQueryClient();
+  const news = useQuery({ queryKey: ["admin", "news"], queryFn: async () => ((await supabase.from("news").select("*").order("published_at", { ascending: false })).data ?? []) as NewsRow[] });
+  const [edit, setEdit] = useState<NewsRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const refresh = () => qc.invalidateQueries();
+  const save = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    setBusy(true); setErr("");
+    try {
+      const file = f.get("image") as File | null;
+      let image_url = edit?.image_url ?? "";
+      if (file && file.size) image_url = await uploadMedia(file);
+      const row = { title: String(f.get("title")).trim(), excerpt: String(f.get("excerpt")).trim(), body: String(f.get("body")).trim(), place: String(f.get("place")), is_public: f.get("is_public") === "on", published: f.get("published") === "on", image_url, ...(edit ? {} : { published_at: new Date().toISOString() }) };
+      const { error } = edit ? await supabase.from("news").update(row).eq("id", edit.id) : await supabase.from("news").insert(row);
+      if (error) throw error;
+      setEdit(null); form.reset(); refresh();
+    } catch { setErr("Enregistrement impossible (photo trop lourde ? 5 Mo maximum)."); }
+    finally { setBusy(false); }
+  };
+  const remove = async (n: NewsRow) => { if (!window.confirm(`Supprimer l'actualité « ${n.title} » ?`)) return; await supabase.from("news").delete().eq("id", n.id); refresh(); };
+  return (
+    <>
+      <H>Actualités</H>
+      <p className="mb-4 text-sm text-muted-foreground">Les nouvelles publiées s'affichent sur la page « Actualités » et sur l'accueil. Choisis « Nouvelles de Kinshasa / RDC » pour les actions sur place.</p>
+      <form key={edit?.id ?? "new"} onSubmit={save} className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
+        <h3 className="font-semibold text-primary sm:col-span-2">{edit ? "Modifier l'actualité" : "Écrire une actualité"}</h3>
+        <div className="sm:col-span-2"><Field label="Titre"><input name="title" required maxLength={200} defaultValue={edit?.title} className={inputClass} /></Field></div>
+        <Field label="Rubrique"><select name="place" defaultValue={edit?.place ?? "CD"} className={inputClass}>{Object.entries(PLACE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label={edit?.image_url ? "Photo (laisser vide pour garder l'actuelle)" : "Photo (facultatif)"}><input name="image" type="file" accept="image/*" className={inputClass} /></Field>
+        <div className="sm:col-span-2"><Field label="Résumé (2 ou 3 lignes, affiché sur la carte)"><textarea name="excerpt" rows={2} maxLength={400} defaultValue={edit?.excerpt} className={inputClass} /></Field></div>
+        <div className="sm:col-span-2"><Field label="Texte complet"><textarea name="body" rows={8} defaultValue={edit?.body} className={inputClass} /></Field></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={edit?.published ?? true} className="size-4 accent-primary" /> Publié</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" defaultChecked={edit?.is_public ?? true} className="size-4 accent-primary" /> Visible par tout le monde (sinon : membres seulement)</label>
+        <p className="rounded-md bg-gold/10 p-2 text-xs sm:col-span-2">Photos d'enfants : publie-les seulement avec l'accord des parents, et évite les visages reconnaissables si possible.</p>
+        {err && <p role="alert" className="text-sm text-destructive sm:col-span-2">{err}</p>}
+        <div className="flex gap-2 sm:col-span-2"><Button type="submit" disabled={busy}>{busy ? "Envoi…" : edit ? "Enregistrer" : "Publier"}</Button>{edit && <Button type="button" variant="ghost" onClick={() => setEdit(null)}>Annuler</Button>}</div>
+      </form>
+      <ul className="space-y-2">
+        {(news.data ?? []).map((n) => (
+          <li key={n.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
+            {n.image_url ? <img src={n.image_url} alt="" className="size-12 rounded object-cover" /> : <span className="kente-band h-12 w-12 rounded" />}
+            <span className="flex-1"><strong>{n.title}</strong><br /><span className="text-muted-foreground">{fmt(n.published_at)} · {PLACE_LABEL[n.place] ?? n.place} · {n.published ? (n.is_public ? "Public" : "Membres") : "Brouillon"}</span></span>
+            <Button size="sm" variant="outline" onClick={() => { setEdit(n); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Modifier</Button>
+            <Button size="sm" variant="ghost" onClick={() => remove(n)}>Supprimer</Button>
+          </li>
+        ))}
+        {!news.data?.length && <p className="text-muted-foreground">Aucune actualité pour l'instant.</p>}
+      </ul>
     </>
   );
 }

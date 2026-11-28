@@ -326,3 +326,77 @@ create table if not exists public.grants (
 alter table public.grants enable row level security;
 create policy "grants admin" on public.grants for all to authenticated using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update, delete on public.grants to authenticated;
+
+
+-- Mise à jour du 28/11/2026 : suppression, démission, agenda, nouvelles, lien WhatsApp privé
+
+-- 1. Suppression d'un membre par l'admin (fiche + compte de connexion)
+create or replace function public.admin_delete_member(_mid uuid)
+returns void language plpgsql security definer set search_path = public, auth as $$
+declare uid uuid;
+begin
+  if not public.is_admin() then raise exception 'Réservé à l''administratrice'; end if;
+  select user_id into uid from public.members where id = _mid;
+  if uid is not null and public.is_admin(uid) then raise exception 'Impossible de supprimer le compte administrateur'; end if;
+  delete from public.members where id = _mid;
+  if uid is not null then delete from auth.users where id = uid; end if;
+end $$;
+revoke all on function public.admin_delete_member(uuid) from public, anon;
+grant execute on function public.admin_delete_member(uuid) to authenticated;
+
+-- 2. Démission (article 11 des statuts)
+alter table public.members drop constraint if exists members_status_check;
+alter table public.members add constraint members_status_check check (status in ('pending','validated','refused','founder','resigned'));
+alter table public.members add column if not exists resigned_at timestamptz;
+alter table public.members add column if not exists resign_reason text not null default '' check (char_length(resign_reason) <= 1000);
+alter table public.members add column if not exists resign_seen boolean not null default false;
+
+create or replace function public.protect_member_fields()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    -- un membre peut seulement passer de « validé / en attente » à « démissionnaire »
+    if not (new.status = 'resigned' and old.status in ('validated','pending','founder')) then
+      new.status := old.status; new.resign_reason := old.resign_reason;
+    end if;
+    new.founder := old.founder; new.user_id := old.user_id;
+    new.email := old.email; new.member_number := old.member_number; new.validated_at := old.validated_at;
+    new.category := old.category; new.resign_seen := old.resign_seen;
+    new.resigned_at := old.resigned_at;
+  end if;
+  if new.status = 'validated' and old.status is distinct from 'validated' then new.validated_at := now(); end if;
+  if new.status = 'resigned' and old.status is distinct from 'resigned' then new.resigned_at := now(); new.resign_seen := false; end if;
+  if new.status <> 'resigned' then new.resigned_at := null; end if;
+  return new;
+end $$;
+
+-- 3. Réglages privés (lien du groupe WhatsApp) : lisibles par les membres validés seulement
+drop policy if exists "settings public read" on public.site_settings;
+create policy "settings public read" on public.site_settings for select to anon, authenticated
+  using (key not like 'private_%' or public.is_validated() or public.is_admin());
+insert into public.site_settings(key, value) values ('private_whatsapp_group', '') on conflict (key) do nothing;
+
+-- 4. Agenda public
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) <= 200),
+  starts_on date not null,
+  time_label text not null default '' check (char_length(time_label) <= 60),
+  place text not null default '' check (char_length(place) <= 200),
+  country text not null default 'FR' check (country in ('FR','CD')),
+  description text not null default '' check (char_length(description) <= 4000),
+  published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.events enable row level security;
+drop policy if exists "events public" on public.events;
+drop policy if exists "events admin" on public.events;
+create policy "events public" on public.events for select to anon, authenticated using (published);
+create policy "events admin" on public.events for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.events to anon;
+grant select, insert, update, delete on public.events to authenticated;
+
+-- 5. Nouvelles (Kinshasa / France)
+alter table public.news add column if not exists place text not null default 'CD' check (place in ('CD','FR','ALL'));
+grant select on public.news to anon;
+grant select, insert, update, delete on public.news to authenticated;

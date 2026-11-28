@@ -6,8 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 export type Member = {
   id: string; user_id: string | null; member_number: number; email: string | null;
   first_name: string; last_name: string; phone: string; country: "FR" | "CD"; city: string;
-  category: string; pole: string; status: "pending" | "validated" | "refused" | "founder";
+  category: string; pole: string; status: "pending" | "validated" | "refused" | "founder" | "resigned";
   founder: boolean; photo_path: string | null; documents_consent_at: string | null; validated_at: string | null; created_at: string;
+  resigned_at?: string | null; resign_reason?: string; resign_seen?: boolean;
 };
 
 export function useSession() {

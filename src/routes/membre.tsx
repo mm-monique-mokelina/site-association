@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FileText, IdCard, Upload, Wallet } from "lucide-react";
+import { FileText, IdCard, Upload, Wallet, BellRing, MessageCircle, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { seo } from "@/lib/seo";
@@ -12,6 +12,8 @@ import { MemberCard, PaymentsList, FileList, PhotoUpload, type MemberFile, type 
 import { Field, inputClass } from "@/components/forms/Fields";
 import { BankInfo, MobileInfo, PaypalButton } from "@/components/site/PaymentInfo";
 import { PaymentDeclare } from "@/components/site/PaymentDeclare";
+import { useSiteData } from "@/lib/content";
+import { lateMonths, monthName, monthlyFee } from "@/lib/fees";
 
 export const Route = createFileRoute("/membre")({
   head: () => seo("Mon dossier", "Espace membre — Fondation Monique Mokelina."),
@@ -37,9 +39,82 @@ function Page() {
     <>
       <PageHero title={x("Mon dossier", "My file", "Dossier na ngai")} intro={`${member.first_name} ${member.last_name}`} />
       <div className="container-page py-10">
-        {member.status === "validated" ? <Dossier member={member} onChange={() => refetch()} /> : <Pending member={member} />}
+        {member.status === "resigned" ? <Resigned member={member} /> : member.status === "validated" ? <Dossier member={member} onChange={() => refetch()} /> : <Pending member={member} />}
       </div>
     </>
+  );
+}
+
+function Resigned({ member }: { member: Member }) {
+  const x = useText();
+  const when = member.resigned_at ? new Date(member.resigned_at).toLocaleDateString("fr-FR") : "";
+  return (
+    <div className="max-w-2xl space-y-4">
+      <p className="rounded-md border border-gold bg-gold/10 p-4">
+        {x(`Votre démission a bien été enregistrée${when ? ` le ${when}` : ""}. Merci pour tout ce que vous avez apporté à la Fondation.`, `Your resignation was recorded${when ? ` on ${when}` : ""}. Thank you for everything you brought to the Foundation.`, `Bokei na yo ekomami${when ? ` na ${when}` : ""}. Matondo mpo na nyonso.`)}
+      </p>
+      <p>{x("Vous souhaitez revenir ? Écrivez-nous, nous serons heureux de vous retrouver.", "Want to come back? Write to us, we will be happy to see you again.", "Olingi kozonga? Bokomela biso.")}</p>
+      <Button asChild variant="outline"><Link to="/contact">{x("Nous écrire", "Write to us", "Bokomela biso")}</Link></Button>
+    </div>
+  );
+}
+
+function FeeBanner({ member, payments }: { member: Member; payments: Payment[] }) {
+  const x = useText();
+  const { s } = useSiteData();
+  const late = lateMonths(member, payments);
+  if (!late.length) return null;
+  const fee = monthlyFee(member, s);
+  return (
+    <div className="mb-6 flex items-start gap-3 rounded-xl border-2 border-gold bg-gold/10 p-4 lg:col-span-2">
+      <BellRing className="mt-0.5 size-5 shrink-0 text-primary" />
+      <p className="text-sm">
+        <strong>{x("Rappel de cotisation", "Fee reminder", "Kokundwela mbongo")} :</strong>{" "}
+        {x("nous n'avons pas encore reçu votre cotisation de", "we have not yet received your fee for", "tozwi naino mbongo na yo ya")} {late.map(monthName).join(", ")}{fee && ` (${fee} ${x("par mois", "per month", "na sanza")})`}.{" "}
+        {x("Une fois payée, déclarez-la ci-dessous dans « Déclarer un paiement ».", "Once paid, declare it below under “Declare a payment”.", "Soki ofuti, yebisa yango awa na nse.")}
+      </p>
+    </div>
+  );
+}
+
+function WhatsappGroup() {
+  const x = useText();
+  const { s } = useSiteData();
+  const url = s("private_whatsapp_group");
+  if (!url || !/^https:\/\/chat\.whatsapp\.com\//.test(url)) return null;
+  return (
+    <section className="rounded-2xl border bg-card p-5">
+      <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold text-primary"><MessageCircle className="size-5" />{x("Le groupe WhatsApp des membres", "Members' WhatsApp group", "Groupe WhatsApp ya bato ya lisangani")}</h2>
+      <p className="mb-3 text-sm text-muted-foreground">{x("Pour suivre les nouvelles et échanger avec les autres membres.", "To follow the news and talk with other members.", "Mpo na koyeba sango mpe kosolola na basusu.")}</p>
+      <Button asChild><a href={url} target="_blank" rel="noopener noreferrer">{x("Rejoindre le groupe", "Join the group", "Kokota na groupe")}</a></Button>
+    </section>
+  );
+}
+
+function Resign({ member }: { member: Member }) {
+  const x = useText();
+  const { refetch } = useMe();
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!window.confirm(x("Confirmez-vous votre démission de la Fondation Monique Mokelina ? Votre accès à l'espace membre sera fermé.", "Do you confirm your resignation from the Foundation? Your member area access will be closed.", "Ondimi kobima na lisangani?"))) return;
+    setBusy(true);
+    const { error } = await supabase.from("members").update({ status: "resigned", resign_reason: reason.trim().slice(0, 1000) }).eq("id", member.id);
+    setBusy(false);
+    if (error) { setErr(x("Envoi impossible. Réessayez ou écrivez-nous.", "Could not send. Try again or write to us.", "Ekoki kotindama te.")); return; }
+    refetch();
+  };
+  return (
+    <details className="rounded-2xl border p-5">
+      <summary className="flex cursor-pointer items-center gap-2 font-semibold text-muted-foreground"><LogOut className="size-4" />{x("Quitter la Fondation (démission)", "Leave the Foundation (resignation)", "Kobima na lisangani")}</summary>
+      <div className="mt-4 space-y-3">
+        <p className="text-sm">{x("Conformément aux statuts, tout membre peut démissionner à tout moment. Les cotisations déjà versées restent acquises à la Fondation.", "Under the statutes, any member may resign at any time. Fees already paid remain with the Foundation.", "Moto nyonso akoki kobima ntango nyonso.")}</p>
+        <Field label={x("Motif (facultatif)", "Reason (optional)", "Ntina (soki olingi)")}><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3} className={inputClass} /></Field>
+        {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+        <Button variant="destructive" disabled={busy} onClick={submit}>{busy ? "…" : x("Envoyer ma démission", "Send my resignation", "Kotinda bokei na ngai")}</Button>
+      </div>
+    </details>
   );
 }
 
@@ -78,6 +153,7 @@ function Dossier({ member, onChange }: { member: Member; onChange: () => void })
   const years = [...new Set(docs.map((d) => d.year))];
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
+      {pays.data && <FeeBanner member={member} payments={pays.data} />}
       <div className="space-y-6">
         <section>
           <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold text-primary"><IdCard className="size-5" />{x("Ma carte de membre", "My membership card", "Carte na ngai")}</h2>
@@ -112,6 +188,8 @@ function Dossier({ member, onChange }: { member: Member; onChange: () => void })
           )) : <p className="text-muted-foreground">{x("Aucun document pour l'instant.", "No documents yet.", "Mikanda te naino.")}</p>}
         </section>
         <Uploader member={member} onDone={() => { files.refetch(); onChange(); }} />
+        <WhatsappGroup />
+        <Resign member={member} />
       </div>
     </div>
   );

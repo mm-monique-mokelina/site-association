@@ -6,6 +6,7 @@ export const ln: Dict = {
   "nav.actions": "Mokano na biso",
   "nav.franceCongo": "France & Kongo (RDC)",
   "nav.news": "Sango",
+  "nav.agenda": "Manaka",
   "nav.donate": "Kopesa likabo",
   "nav.volunteer": "Kosala lokola mosungi",
   "nav.join": "Kokota",

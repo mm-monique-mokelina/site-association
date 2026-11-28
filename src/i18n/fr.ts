@@ -4,6 +4,7 @@ export const fr = {
   "nav.actions": "Notre but",
   "nav.franceCongo": "France & Congo (RDC)",
   "nav.news": "Actualités",
+  "nav.agenda": "Agenda",
   "nav.donate": "Faire un don",
   "nav.volunteer": "Bénévolat & partenariat",
   "nav.join": "Adhérer",

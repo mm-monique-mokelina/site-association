@@ -14,6 +14,7 @@ export const NAV = [
   { to: "/actions", k: "nav.actions" },
   { to: "/france-congo", k: "nav.franceCongo" },
   { to: "/actualites", k: "nav.news" },
+  { to: "/agenda", k: "nav.agenda" },
   { to: "/benevole", k: "nav.volunteer" },
   { to: "/contact", k: "nav.contact" },
 ] as const;
