@@ -62,3 +62,17 @@ export function PaypalButton() {
     </Button>
   );
 }
+
+/** Bouton PayPal avec le montant déjà rempli (paypal.me/nom/10EUR). */
+export function PaypalPay({ amount, currency, label }: { amount?: string; currency: "EUR" | "USD"; label: string }) {
+  const { s } = useSiteData();
+  const url = s("paypal_url").trim().replace(/\/+$/, "");
+  if (!/^https:\/\//.test(url)) return null;
+  const n = Number(String(amount ?? "").replace(",", "."));
+  const href = /paypal\.me\//i.test(url) && n > 0 ? `${url}/${n}${currency}` : url;
+  return (
+    <Button asChild size="lg" className="w-full bg-[#0070ba] text-white hover:bg-[#005ea6]">
+      <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+    </Button>
+  );
+}

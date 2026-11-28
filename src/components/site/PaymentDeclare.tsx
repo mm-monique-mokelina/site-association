@@ -61,6 +61,10 @@ export function PaymentDeclare({ memberId, defaultKind = "adhesion", country = "
           <input name="reference" maxLength={120} className={inputClass} />
         </Field>
       </div>
+      <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" required className="mt-0.5 size-4 accent-primary" />
+        <span>{x("Je confirme avoir déjà effectué ce paiement (PayPal, virement, mobile money ou espèces).", "I confirm I have already made this payment (PayPal, transfer, mobile money or cash).", "Nandimi ete nasili kofuta.")}</span>
+      </label>
       {state === "error" && <p role="alert" className="text-destructive sm:col-span-2">{x("Envoi impossible. Réessayez.", "Could not send. Try again.", "Ekoki kotindama te. Meka lisusu.")}</p>}
       <Button type="submit" disabled={busy} className="sm:col-span-2">{busy ? "…" : x("J'ai payé", "I have paid", "Nafuti")}</Button>
     </form>

@@ -10,7 +10,7 @@ import { useMe, safeFileName, type Member } from "@/lib/auth";
 import { PageHero } from "@/components/site/RichText";
 import { MemberCard, PaymentsList, FileList, PhotoUpload, type MemberFile, type Payment } from "@/components/member/shared";
 import { Field, inputClass } from "@/components/forms/Fields";
-import { BankInfo, MobileInfo, PaypalButton } from "@/components/site/PaymentInfo";
+import { BankInfo, MobileInfo, PaypalPay } from "@/components/site/PaymentInfo";
 import { PaymentDeclare } from "@/components/site/PaymentDeclare";
 import { useSiteData } from "@/lib/content";
 import { lateMonths, monthName, monthlyFee } from "@/lib/fees";
@@ -91,6 +91,25 @@ function WhatsappGroup() {
   );
 }
 
+function PayFee({ member }: { member: Member }) {
+  const x = useText();
+  const { s } = useSiteData();
+  const fr = member.country === "FR";
+  const cur = fr ? "EUR" : "USD";
+  const sym = fr ? "€" : (s("fee_cd_currency") || "USD");
+  const join = s(fr ? "fee_fr_join" : "fee_cd_join");
+  const monthly = s(fr ? (member.category === "effectif" ? "fee_fr_monthly" : "fee_fr_sym") : (member.category === "effectif" ? "fee_cd_monthly" : "fee_cd_sym"));
+  return (
+    <div className="mt-4 space-y-3 rounded-xl border bg-card p-4">
+      <h3 className="font-semibold text-primary">{x("1. Payer ma cotisation", "1. Pay my fee", "1. Kofuta mbongo na ngai")}</h3>
+      <PaypalPay amount={monthly} currency={cur} label={monthly ? x(`Payer ma mensualité (${monthly} ${sym}) avec PayPal`, `Pay my monthly fee (${monthly} ${sym}) with PayPal`, `Kofuta sanza (${monthly} ${sym}) na PayPal`) : x("Payer ma mensualité avec PayPal", "Pay my monthly fee with PayPal", "Kofuta sanza na PayPal")} />
+      {join && <PaypalPay amount={join} currency={cur} label={x(`Payer mon droit d'adhésion (${join} ${sym}) avec PayPal`, `Pay my membership fee (${join} ${sym}) with PayPal`, `Kofuta mbongo ya kokota (${join} ${sym}) na PayPal`)} />}
+      {fr ? (s("bank_iban") && <BankInfo reference={`COTISATION-${member.last_name.toUpperCase()}`} />) : <MobileInfo />}
+      <p className="text-xs text-muted-foreground">{x("2. Une fois le paiement fait, déclarez-le ci-dessous : la Fondation le confirmera.", "2. Once paid, declare it below: the Foundation will confirm it.", "2. Soki ofuti, yebisa yango awa na nse.")}</p>
+    </div>
+  );
+}
+
 function Resign({ member }: { member: Member }) {
   const x = useText();
   const { refetch } = useMe();
@@ -120,6 +139,7 @@ function Resign({ member }: { member: Member }) {
 
 function Pending({ member }: { member: Member }) {
   const x = useText();
+  const { s } = useSiteData();
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <section className="space-y-4">
@@ -132,7 +152,7 @@ function Pending({ member }: { member: Member }) {
       </section>
       <section className="space-y-4">
         {member.country === "FR" ? <BankInfo reference={`ADHESION-${member.last_name.toUpperCase()}`} /> : <MobileInfo />}
-        <PaypalButton />
+        <PaypalPay amount={s(member.country === "FR" ? "fee_fr_join" : "fee_cd_join")} currency={member.country === "FR" ? "EUR" : "USD"} label={x("Payer mon adhésion avec PayPal", "Pay my membership with PayPal", "Kofuta bokoti na PayPal")} />
       </section>
     </div>
   );
@@ -167,8 +187,9 @@ function Dossier({ member, onChange }: { member: Member; onChange: () => void })
         <section>
           <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold text-primary"><Wallet className="size-5" />{x("Mes cotisations", "My fees", "Mbongo na ngai")}</h2>
           <PaymentsList payments={pays.data ?? []} />
+          <PayFee member={member} />
           <details className="mt-4 rounded-xl border p-4">
-            <summary className="cursor-pointer font-semibold text-primary">{x("Déclarer un paiement", "Declare a payment", "Koyebisa lifuti")}</summary>
+            <summary className="cursor-pointer font-semibold text-primary">{x("2. Déclarer un paiement déjà fait", "2. Declare a payment already made", "2. Koyebisa lifuti")}</summary>
             <div className="mt-4"><PaymentDeclare memberId={member.id} defaultKind="mensualite" country={member.country} onDone={() => pays.refetch()} /></div>
           </details>
         </section>
