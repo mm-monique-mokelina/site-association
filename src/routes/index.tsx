@@ -4,6 +4,7 @@ import { HandHeart, Sprout, Users, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n";
 import { useSiteData } from "@/lib/content";
+import { useText } from "@/lib/labels";
 import { publicNewsQuery } from "@/lib/news";
 import { RichText, Marked } from "@/components/site/RichText";
 import { NewsCard } from "@/components/site/NewsCard";
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { t } = useI18n();
   const { c } = useSiteData();
+  const x = useText();
   const news = useQuery(publicNewsQuery(3));
   const heroImg = c("home.hero_image") || hero;
   const publics = [
@@ -80,6 +82,16 @@ function Home() {
         </div>
         <div className="mt-8">
           <Link to="/actions" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">{t("nav.actions")} <ArrowRight className="size-4" /></Link>
+        </div>
+      </section>
+
+      <section className="container-page pb-14 md:pb-20">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="mb-2 text-center text-3xl font-semibold text-primary">{x("La Fondation en vidéo", "The Foundation on video", "Fondation na vidéo")}</h2>
+          <p className="mb-6 text-center text-muted-foreground">{x("Une minute pour découvrir notre histoire et nos actions, en France et au Congo (RDC).", "One minute to discover our story and our work, in France and Congo (DRC).", "Miniti moko mpo na koyeba lisolo mpe misala na biso, na France mpe na Kongo (RDC).")}</p>
+          <video controls preload="metadata" playsInline poster="/video/fondation-monique-mokelina.jpg" className="aspect-video w-full rounded-2xl border bg-black shadow-soft">
+            <source src="/video/fondation-monique-mokelina.mp4" type="video/mp4" />
+          </video>
         </div>
       </section>
 
