@@ -400,3 +400,8 @@ grant select, insert, update, delete on public.events to authenticated;
 alter table public.news add column if not exists place text not null default 'CD' check (place in ('CD','FR','ALL'));
 grant select on public.news to anon;
 grant select, insert, update, delete on public.news to authenticated;
+
+-- ---------- Deuxième administrateur (Mulos) ----------
+-- Fonction grant_extra_admin() + trigger on_auth_user_extra_admin sur auth.users :
+-- donne le rôle admin à l'adresse du deuxième administrateur dès la création de son compte.
+-- L'adresse réelle est dans la base, pas dans ce fichier public.
