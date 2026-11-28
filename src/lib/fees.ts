@@ -43,3 +43,22 @@ export function waNumber(phone: string, country: "FR" | "CD") {
   if (d.startsWith("0")) return (country === "CD" ? "243" : "33") + d.slice(1);
   return d;
 }
+
+/** Connexion par téléphone : le numéro devient un identifiant interne (aucun mail n'est envoyé à cette adresse). */
+export const PHONE_DOMAIN = "tel.mm-monique-mokelina.netlify.app";
+export function normalizePhone(phone: string, country: "FR" | "CD") {
+  const cc = country === "CD" ? "243" : "33";
+  const d = phone.replace(/[^\d+]/g, "");
+  if (!d) return "";
+  if (d.startsWith("+")) return d.slice(1).replace(/\D/g, "");
+  if (d.startsWith("00")) return d.slice(2);
+  if (d.startsWith("0")) return cc + d.slice(1);
+  if (d.startsWith(cc) && d.length > cc.length + 7) return d;
+  return cc + d;
+}
+export function phoneLoginEmail(phone: string, country: "FR" | "CD") {
+  const n = normalizePhone(phone, country);
+  return n.length >= 10 && n.length <= 15 ? `${n}@${PHONE_DOMAIN}` : "";
+}
+export const isPhoneLogin = (email?: string | null) => !!email && email.endsWith(`@${PHONE_DOMAIN}`);
+export const loginLabel = (email?: string | null) => (isPhoneLogin(email) ? `+${email!.split("@")[0]}` : email ?? "");

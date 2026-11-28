@@ -11,6 +11,7 @@ import { Field, inputClass } from "@/components/forms/Fields";
 import { BankInfo, MobileInfo, PaypalButton } from "@/components/site/PaymentInfo";
 import { PaymentDeclare } from "@/components/site/PaymentDeclare";
 import { Flag } from "@/components/site/Flags";
+import { phoneLoginEmail } from "@/lib/fees";
 
 export const Route = createFileRoute("/adhesion")({
   head: () => seo("Adhérer", "Devenez membre de la Fondation Monique Mokelina, en France ou au Congo (RDC)."),
@@ -28,6 +29,7 @@ function Page() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [memberId, setMemberId] = useState<string | null>(null);
+  const [noEmail, setNoEmail] = useState(false);
 
   const steps = [x("Pays", "Country", "Mboka"), x("Coordonnées", "Details", "Makambo"), x("Engagements", "Agreements", "Bondimi"), x("Compte", "Account", "Compte"), x("Paiement", "Payment", "Kofuta"), x("Validation", "Approval", "Bondimi")];
   const cur = country === "CD" ? s("fee_cd_currency") || "USD" : "€";
@@ -39,13 +41,17 @@ function Page() {
     const f = new FormData(e.currentTarget);
     const password = String(f.get("password"));
     if (password !== String(f.get("password2"))) { setError(x("Les deux mots de passe sont différents.", "The two passwords differ.", "Ba mot de passe mibale ekokani te.")); return; }
+    const login = info.email || phoneLoginEmail(info.phone, country);
+    if (!login) { setError(x("Numéro de téléphone invalide.", "Invalid phone number.", "Nimero ya telefone ezali malamu te.")); return; }
     setBusy(true); setError("");
     const { data, error: err } = await supabase.auth.signUp({
-      email: info.email, password,
+      email: login, password,
       options: { emailRedirectTo: `${window.location.origin}/membre`, data: { ...info, country, accept_statutes: "true", rgpd: "true" } },
     });
     setBusy(false);
-    if (err) { setError(x("Création impossible : cette adresse a peut-être déjà un compte. Essayez « Connexion ».", "Could not create the account: this address may already have one. Try “Log in”.", "Compte ekoki kosalema te: adresi oyo ekoki kozala na compte. Meka « Kokota ».")); return; }
+    if (err) { setError(info.email
+      ? x("Création impossible : cette adresse a peut-être déjà un compte. Essayez « Connexion ».", "Could not create the account: this address may already have one. Try “Log in”.", "Compte ekoki kosalema te: adresi oyo ekoki kozala na compte. Meka « Kokota ».")
+      : x("Création impossible : ce numéro a peut-être déjà un compte. Essayez « Connexion ».", "Could not create the account: this number may already have one. Try “Log in”.", "Compte ekoki kosalema te: nimero oyo ekoki kozala na compte. Meka « Kokota ».")); return; }
     if (data.session) {
       const m = await supabase.from("members").select("id").eq("user_id", data.session.user.id).maybeSingle();
       setMemberId((m.data as { id: string } | null)?.id ?? null);
@@ -90,13 +96,16 @@ function Page() {
             <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              setInfo({ first_name: String(f.get("first_name")).trim(), last_name: String(f.get("last_name")).trim(), email: String(f.get("email")).trim().toLowerCase(), phone: String(f.get("phone")).trim(), city: String(f.get("city")).trim(), category: String(f.get("category")), pole: String(f.get("pole")) });
+              setInfo({ first_name: String(f.get("first_name")).trim(), last_name: String(f.get("last_name")).trim(), email: noEmail ? "" : String(f.get("email") ?? "").trim().toLowerCase(), phone: String(f.get("phone")).trim(), city: String(f.get("city")).trim(), category: String(f.get("category")), pole: String(f.get("pole")) });
               setStep(3);
             }}>
               <Field label={x("Prénom", "First name", "Nkombo ya batisimo")}><input name="first_name" required maxLength={150} defaultValue={info?.first_name} className={inputClass} /></Field>
               <Field label={x("Nom", "Last name", "Nkombo")}><input name="last_name" required maxLength={150} defaultValue={info?.last_name} className={inputClass} /></Field>
-              <Field label="Email"><input name="email" type="email" required maxLength={255} defaultValue={info?.email} className={inputClass} /></Field>
-              <Field label={x("Téléphone / WhatsApp", "Phone / WhatsApp", "Telefone / WhatsApp")}><input name="phone" type="tel" maxLength={40} defaultValue={info?.phone} className={inputClass} /></Field>
+              <div className="space-y-2">
+                {!noEmail && <Field label="Email"><input name="email" type="email" required maxLength={255} defaultValue={info?.email} className={inputClass} /></Field>}
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} className="size-4 accent-primary" />{x("Je n'ai pas d'adresse mail : je me connecterai avec mon numéro de téléphone", "I have no email address: I will log in with my phone number", "Nazali na email te: nakokota na nimero ya telefone")}</label>
+              </div>
+              <Field label={x(noEmail ? "Téléphone / WhatsApp (obligatoire)" : "Téléphone / WhatsApp", noEmail ? "Phone / WhatsApp (required)" : "Phone / WhatsApp", "Telefone / WhatsApp")}><input name="phone" type="tel" required={noEmail} maxLength={40} placeholder={country === "CD" ? "08x xxx xxxx" : "06 xx xx xx xx"} defaultValue={info?.phone} className={inputClass} /></Field>
               <Field label={x("Ville", "City", "Engumba")}><input name="city" required maxLength={150} defaultValue={info?.city} className={inputClass} /></Field>
               <Field label={x("Catégorie", "Category", "Lolenge")}>
                 <select name="category" defaultValue={info?.category ?? "sympathisant"} className={inputClass}>
@@ -132,7 +141,7 @@ function Page() {
 
           {step === 4 && info && (
             <form className="grid gap-4" onSubmit={createAccount}>
-              <p>{x("Choisissez un mot de passe pour votre espace membre. Vous vous connecterez avec", "Choose a password for your member area. You will log in with", "Pona mot de passe mpo na esika na yo. Okokota na")} <strong>{info.email}</strong>.</p>
+              <p>{x("Choisissez un mot de passe pour votre espace membre. Vous vous connecterez avec", "Choose a password for your member area. You will log in with", "Pona mot de passe mpo na esika na yo. Okokota na")} <strong>{info.email || x(`votre numéro de téléphone (${info.phone})`, `your phone number (${info.phone})`, `nimero na yo (${info.phone})`)}</strong>.</p>
               <Field label={x("Mot de passe (8 caractères minimum)", "Password (min. 8 characters)", "Mot de passe (bilembo 8 to koleka)")}><input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} /></Field>
               <Field label={x("Confirmez le mot de passe", "Confirm password", "Kokoma lisusu mot de passe")}><input name="password2" type="password" required minLength={8} autoComplete="new-password" className={inputClass} /></Field>
               {error && <p role="alert" className="text-destructive">{error}</p>}

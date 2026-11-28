@@ -401,7 +401,35 @@ alter table public.news add column if not exists place text not null default 'CD
 grant select on public.news to anon;
 grant select, insert, update, delete on public.news to authenticated;
 
--- ---------- Deuxième administrateur (Mulos) ----------
--- Fonction grant_extra_admin() + trigger on_auth_user_extra_admin sur auth.users :
--- donne le rôle admin à l'adresse du deuxième administrateur dès la création de son compte.
--- L'adresse réelle est dans la base, pas dans ce fichier public.
+-- ---------- Connexion par téléphone (28/11/2026) ----------
+-- Réglage Supabase : « Confirm email » désactivé (l'admin valide chaque adhésion).
+-- Un membre sans mail s'inscrit avec son numéro : identifiant interne <numéro>@tel.mm-monique-mokelina.netlify.app
+create or replace function public.clean_phone_login() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.email like '%@tel.mm-monique-mokelina.netlify.app' then
+    update public.members set email = null where user_id = new.id and email = lower(new.email);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_phone on auth.users;
+create trigger on_auth_user_phone after insert on auth.users for each row execute function public.clean_phone_login();
+
+create or replace function public.admin_member_login(_mid uuid) returns text language sql stable security definer set search_path = public, auth as $$
+  select u.email::text from auth.users u join public.members m on m.user_id = u.id where m.id = _mid and public.is_admin();
+$$;
+revoke all on function public.admin_member_login(uuid) from public, anon;
+grant execute on function public.admin_member_login(uuid) to authenticated;
+
+create or replace function public.admin_set_password(_mid uuid, _pw text) returns void language plpgsql security definer set search_path = public, auth, extensions as $$
+declare uid uuid;
+begin
+  if not public.is_admin() then raise exception 'Réservé à l''administration'; end if;
+  if char_length(_pw) < 8 then raise exception 'Mot de passe trop court'; end if;
+  select user_id into uid from public.members where id = _mid;
+  if uid is null then raise exception 'Ce membre n''a pas de compte'; end if;
+  if public.is_admin(uid) and uid <> auth.uid() then raise exception 'Impossible pour un compte administrateur'; end if;
+  update auth.users set encrypted_password = extensions.crypt(_pw, extensions.gen_salt('bf')), updated_at = now() where id = uid;
+end $$;
+revoke all on function public.admin_set_password(uuid, text) from public, anon;
+grant execute on function public.admin_set_password(uuid, text) to authenticated;
+-- Les administrateurs supplémentaires sont ajoutés à la main dans user_roles, après vérification.

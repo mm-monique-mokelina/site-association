@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { seo } from "@/lib/seo";
 import { useMe, safeFileName, uploadMedia, type Member } from "@/lib/auth";
 import { useSiteData } from "@/lib/content";
-import { lateMonths, monthName, monthlyFee, reminderText, waNumber } from "@/lib/fees";
+import { lateMonths, monthName, monthlyFee, reminderText, waNumber, loginLabel, isPhoneLogin } from "@/lib/fees";
+import { SITE_URL } from "@/lib/member-card";
 import { ASSOCIATION_FOLDERS } from "@/lib/labels";
 import { PageHero } from "@/components/site/RichText";
 import { Field, inputClass } from "@/components/forms/Fields";
@@ -383,6 +384,7 @@ function MemberSheet({ member: initial, back }: { member: Member; back: () => vo
             {err && <p role="alert" className="text-sm text-destructive sm:col-span-2">{err}</p>}
             <Button type="submit" className="sm:col-span-2">{saved ? "Enregistré ✓" : "Enregistrer"}</Button>
           </form>
+          {member.user_id && <LoginBox member={member} />}
           <section><h3 className="mb-2 font-semibold text-primary">Cotisations</h3><PaymentsList payments={pays.data ?? []} /></section>
         </div>
         <div className="space-y-6">
@@ -860,5 +862,45 @@ function NewsTab() {
         {!news.data?.length && <p className="text-muted-foreground">Aucune actualité pour l'instant.</p>}
       </ul>
     </>
+  );
+}
+
+function LoginBox({ member }: { member: Member }) {
+  const login = useQuery({ queryKey: ["admin-login", member.id], queryFn: async () => ((await supabase.rpc("admin_member_login", { _mid: member.id })).data as string | null) ?? "" });
+  const [pw, setPw] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const reset = async () => {
+    if (!window.confirm(`Créer un nouveau mot de passe pour ${fullName(member)} ? L'ancien ne marchera plus.`)) return;
+    const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+    const rnd = crypto.getRandomValues(new Uint32Array(8));
+    const next = "Fmm-" + Array.from(rnd, (n) => chars[n % chars.length]).join("");
+    setBusy(true); setErr("");
+    const { error } = await supabase.rpc("admin_set_password", { _mid: member.id, _pw: next });
+    setBusy(false);
+    if (error) { setErr("Impossible : " + error.message); return; }
+    setPw(next);
+  };
+  const id = loginLabel(login.data);
+  const text = `Bonjour ${member.first_name}, voici votre nouveau mot de passe pour l'espace membre de la Fondation Monique Mokelina : ${pw}\nConnexion : ${SITE_URL}/connexion ${isPhoneLogin(login.data) ? "(onglet « Avec mon téléphone »)" : "(avec votre mail)"} — identifiant : ${id}`;
+  const wa = waNumber(member.phone, member.country);
+  return (
+    <section className="rounded-xl border p-4 text-sm">
+      <h3 className="mb-2 font-semibold text-primary">Connexion à l'espace membre</h3>
+      <p>Identifiant : <strong>{id || "…"}</strong> {isPhoneLogin(login.data) && <span className="text-muted-foreground">(se connecte avec son téléphone)</span>}</p>
+      {!pw ? (
+        <Button size="sm" variant="outline" className="mt-3" disabled={busy} onClick={reset}>Donner un nouveau mot de passe</Button>
+      ) : (
+        <div className="mt-3 space-y-2 rounded-md bg-gold/10 p-3">
+          <p>Nouveau mot de passe : <strong className="font-mono text-base">{pw}</strong></p>
+          <p className="text-xs text-muted-foreground">Il ne s'affichera plus après. Envoie-le au membre maintenant.</p>
+          <div className="flex flex-wrap gap-2">
+            {wa && <Button size="sm" asChild><a href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><MessageCircle />Envoyer par WhatsApp</a></Button>}
+            <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(text)}><Copy />Copier le message</Button>
+          </div>
+        </div>
+      )}
+      {err && <p role="alert" className="mt-2 text-destructive">{err}</p>}
+    </section>
   );
 }
