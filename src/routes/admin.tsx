@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { LayoutDashboard, UserCheck, Users, Wallet, Mail, HandHeart, FolderLock, Settings, ArrowLeft, Upload, MapPin } from "lucide-react";
+import { LayoutDashboard, UserCheck, Users, Wallet, Mail, HandHeart, FolderLock, Settings, ArrowLeft, Upload, MapPin, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { seo } from "@/lib/seo";
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin")({
   component: Page,
 });
 
-type Tab = "dash" | "pending" | "members" | "reps" | "payments" | "messages" | "volunteers" | "docs" | "settings";
+type Tab = "dash" | "pending" | "members" | "reps" | "payments" | "messages" | "volunteers" | "grants" | "docs" | "settings";
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "dash", label: "Tableau de bord", icon: LayoutDashboard },
   { id: "pending", label: "Adhésions à valider", icon: UserCheck },
@@ -26,6 +26,7 @@ const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "payments", label: "Cotisations et paiements", icon: Wallet },
   { id: "messages", label: "Messages", icon: Mail },
   { id: "volunteers", label: "Bénévoles et partenaires", icon: HandHeart },
+  { id: "grants", label: "Subventions et calendrier", icon: CalendarClock },
   { id: "docs", label: "Documents de la Fondation", icon: FolderLock },
   { id: "settings", label: "Réglages du site", icon: Settings },
 ];
@@ -77,6 +78,7 @@ function Page() {
           {tab === "payments" && <PaymentsTab />}
           {tab === "messages" && <MessagesTab />}
           {tab === "volunteers" && <VolunteersTab />}
+          {tab === "grants" && <GrantsTab />}
           {tab === "docs" && <DocsTab />}
           {tab === "settings" && <SettingsTab />}
         </div>
@@ -436,6 +438,72 @@ function VolunteersTab() {
         ))}
         {!vols.data?.length && <p className="text-muted-foreground">Aucune demande.</p>}
       </ul>
+    </>
+  );
+}
+
+type Grant = { id: string; category: string; title: string; funder: string | null; period: string | null; deadline: string | null; prepare: string | null; key_points: string | null; url: string | null; status: string; notes: string | null };
+const GRANT_CATS = ["Prérequis", "Collectivités", "État et solidarité internationale", "Fondations et entreprises", "Journées et campagnes"];
+const GRANT_STATUS = ["À préparer", "En cours", "Déposé", "Obtenu", "Refusé", "Pas encore éligible"];
+function GrantsTab() {
+  const qc = useQueryClient();
+  const [cat, setCat] = useState<string>("Tous");
+  const grants = useQuery({
+    queryKey: ["admin", "grants"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("grants").select("*").order("deadline", { ascending: true, nullsFirst: false });
+      if (error) throw error;
+      return (data ?? []) as Grant[];
+    },
+  });
+  const update = async (id: string, patch: Partial<Grant>) => { await supabase.from("grants").update(patch).eq("id", id); qc.invalidateQueries({ queryKey: ["admin", "grants"] }); };
+  const today = new Date(new Date().toDateString()).getTime();
+  const rows = (grants.data ?? []).filter((g) => cat === "Tous" || g.category === cat);
+  const cats = GRANT_CATS.filter((c) => cat === "Tous" || c === cat);
+  return (
+    <>
+      <H>Subventions et calendrier</H>
+      <p className="mb-4 rounded-md bg-gold/10 p-3 text-sm">Visible seulement par l'administration. Les dates suivent le calendrier des années précédentes : vérifiez-les sur le site du financeur à l'ouverture de chaque appel.</p>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {["Tous", ...GRANT_CATS].map((c) => (
+          <button key={c} onClick={() => setCat(c)} className={`rounded-full border px-3 py-1 text-sm ${cat === c ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}>{c}</button>
+        ))}
+      </div>
+      {cats.map((c) => {
+        const list = rows.filter((g) => g.category === c);
+        if (!list.length) return null;
+        return (
+          <section key={c} className="mb-6">
+            <h3 className="mb-2 font-display text-lg font-semibold text-primary">{c}</h3>
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-[900px] text-left text-sm">
+                <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr><th className="p-3">Dispositif</th><th className="p-3">Quand</th><th className="p-3">À préparer</th><th className="p-3">À ne pas louper</th><th className="p-3">Statut</th></tr>
+                </thead>
+                <tbody>
+                  {list.map((g) => {
+                    const days = g.deadline ? Math.round((new Date(g.deadline).getTime() - today) / 86400000) : null;
+                    const badge = days === null ? null : days < 0 ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs">passé</span> : <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${days <= 45 ? "bg-destructive/15 text-destructive" : "bg-primary/10 text-primary"}`}>J-{days}</span>;
+                    return (
+                      <tr key={g.id} className="border-t align-top">
+                        <td className="p-3"><strong>{g.url ? <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">{g.title}</a> : g.title}</strong>{g.funder && <div className="text-xs text-muted-foreground">{g.funder}</div>}</td>
+                        <td className="p-3"><div>{g.period}</div>{g.deadline && <div className="mt-1 flex items-center gap-2 text-xs">{fmt(g.deadline)} {badge}</div>}</td>
+                        <td className="p-3">{g.prepare}</td>
+                        <td className="p-3 whitespace-pre-line">{g.key_points}</td>
+                        <td className="p-3">
+                          <select value={g.status} onChange={(e) => update(g.id, { status: e.target.value })} className={inputClass}>{GRANT_STATUS.map((st) => <option key={st}>{st}</option>)}</select>
+                          <textarea defaultValue={g.notes ?? ""} placeholder="Notes" rows={2} className={`${inputClass} mt-2`} onBlur={(e) => e.target.value !== (g.notes ?? "") && update(g.id, { notes: e.target.value || null })} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+      {!grants.data?.length && <p className="text-muted-foreground">Aucune ligne.</p>}
     </>
   );
 }

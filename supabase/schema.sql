@@ -307,3 +307,22 @@ create table if not exists public.representatives (
 alter table public.representatives enable row level security;
 create policy "reps admin" on public.representatives for all to authenticated using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update, delete on public.representatives to authenticated;
+
+-- Calendrier des subventions (administration seulement)
+create table if not exists public.grants (
+  id uuid primary key default gen_random_uuid(),
+  category text not null,
+  title text not null,
+  funder text,
+  period text,
+  deadline date,
+  prepare text,
+  key_points text,
+  url text,
+  status text not null default 'À préparer',
+  notes text,
+  created_at timestamptz not null default now()
+);
+alter table public.grants enable row level security;
+create policy "grants admin" on public.grants for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.grants to authenticated;
