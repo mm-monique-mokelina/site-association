@@ -13,7 +13,7 @@ import { Field, inputClass } from "@/components/forms/Fields";
 import { BankInfo, MobileInfo, PaypalPay } from "@/components/site/PaymentInfo";
 import { PaymentDeclare } from "@/components/site/PaymentDeclare";
 import { useSiteData } from "@/lib/content";
-import { lateMonths, monthName, monthlyFee } from "@/lib/fees";
+import { lateMonths, money, monthName, monthlyFee } from "@/lib/fees";
 
 export const Route = createFileRoute("/membre")({
   head: () => seo("Mon dossier", "Espace membre — Fondation Monique Mokelina."),
@@ -102,8 +102,8 @@ function PayFee({ member }: { member: Member }) {
   return (
     <div className="mt-4 space-y-3 rounded-xl border bg-card p-4">
       <h3 className="font-semibold text-primary">{x("1. Payer ma cotisation", "1. Pay my fee", "1. Kofuta mbongo na ngai")}</h3>
-      <PaypalPay amount={monthly} currency={cur} label={monthly ? x(`Payer ma mensualité (${monthly} ${sym}) avec PayPal`, `Pay my monthly fee (${monthly} ${sym}) with PayPal`, `Kofuta sanza (${monthly} ${sym}) na PayPal`) : x("Payer ma mensualité avec PayPal", "Pay my monthly fee with PayPal", "Kofuta sanza na PayPal")} />
-      {join && <PaypalPay amount={join} currency={cur} label={x(`Payer mon droit d'adhésion (${join} ${sym}) avec PayPal`, `Pay my membership fee (${join} ${sym}) with PayPal`, `Kofuta mbongo ya kokota (${join} ${sym}) na PayPal`)} />}
+      <PaypalPay amount={monthly} currency={cur} label={monthly ? x(`Payer ma mensualité (${money(monthly, sym)}) avec PayPal`, `Pay my monthly fee (${money(monthly, sym)}) with PayPal`, `Kofuta sanza (${money(monthly, sym)}) na PayPal`) : x("Payer ma mensualité avec PayPal", "Pay my monthly fee with PayPal", "Kofuta sanza na PayPal")} />
+      {join && <PaypalPay amount={join} currency={cur} label={x(`Payer mon droit d'adhésion (${money(join, sym)}) avec PayPal`, `Pay my membership fee (${money(join, sym)}) with PayPal`, `Kofuta mbongo ya kokota (${money(join, sym)}) na PayPal`)} />}
       {fr ? (s("bank_iban") && <BankInfo reference={`COTISATION-${member.last_name.toUpperCase()}`} />) : <MobileInfo />}
       <p className="text-xs text-muted-foreground">{x("2. Une fois le paiement fait, déclarez-le ci-dessous : la Fondation le confirmera.", "2. Once paid, declare it below: the Foundation will confirm it.", "2. Soki ofuti, yebisa yango awa na nse.")}</p>
     </div>

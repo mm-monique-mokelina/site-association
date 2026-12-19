@@ -11,7 +11,7 @@ import { Field, inputClass } from "@/components/forms/Fields";
 import { BankInfo, MobileInfo, PaypalPay } from "@/components/site/PaymentInfo";
 import { PaymentDeclare } from "@/components/site/PaymentDeclare";
 import { Flag } from "@/components/site/Flags";
-import { phoneLoginEmail } from "@/lib/fees";
+import { money, phoneLoginEmail } from "@/lib/fees";
 
 export const Route = createFileRoute("/adhesion")({
   head: () => seo("Adhérer", "Devenez membre de la Fondation Monique Mokelina, en France ou au Congo (RDC)."),
@@ -33,7 +33,7 @@ function Page() {
 
   const steps = [x("Pays", "Country", "Mboka"), x("Coordonnées", "Details", "Makambo"), x("Engagements", "Agreements", "Bondimi"), x("Compte", "Account", "Compte"), x("Paiement", "Payment", "Kofuta"), x("Validation", "Approval", "Bondimi")];
   const cur = country === "CD" ? s("fee_cd_currency") || "USD" : "€";
-  const fee = (k: string) => (s(k) ? `${s(k)} ${cur}` : x("communiqué prochainement", "to be announced", "ekoyebisama"));
+  const fee = (k: string) => (s(k) ? money(s(k), cur) : x("communiqué prochainement", "to be announced", "ekoyebisama"));
 
   const createAccount = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -87,6 +87,7 @@ function Page() {
                 <p><strong>{x("Droit d'adhésion", "Membership fee", "Mbongo ya kokota")} :</strong> {fee(country === "FR" ? "fee_fr_join" : "fee_cd_join")}</p>
                 <p className="mt-1"><strong>{x("Mensualité — membre effectif", "Monthly fee — full member", "Mbongo ya sanza — moto ya lisangani mobimba")} :</strong> {fee(country === "FR" ? "fee_fr_monthly" : "fee_cd_monthly")}</p>
                 <p className="mt-1"><strong>{x("Mensualité — membre sympathisant", "Monthly fee — supporting member", "Mbongo ya sanza — mosungi")} :</strong> {s(country === "FR" ? "fee_fr_sym" : "fee_cd_sym") ? `${x("minimum", "minimum", "na nse")} ${fee(country === "FR" ? "fee_fr_sym" : "fee_cd_sym")}` : fee("fee_none")}</p>
+                <p className="mt-3 text-sm text-muted-foreground">{x("La mensualité se règle à la fin de chaque mois. Une fois votre adhésion payée et validée, vous recevez votre carte de membre dans votre espace membre, tant que vous restez membre.", "The monthly fee is paid at the end of each month. Once your membership fee is paid and approved, you receive your membership card in your member area, for as long as you remain a member.", "Mbongo ya sanza efutamaka na nsuka ya sanza nyonso. Soki ofuti mpe bandimi bokoti na yo, okozwa karte ya moto ya lisangani na esika na yo.")}</p>
               </div>
               <Button onClick={() => setStep(2)}>{x("Continuer", "Continue", "Kokoba")}</Button>
             </section>

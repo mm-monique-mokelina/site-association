@@ -7,13 +7,21 @@ const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet"
 const key = (d: Date) => d.getFullYear() * 12 + d.getMonth();
 export const monthName = (k: number) => `${MONTHS[k % 12]} ${Math.floor(k / 12)}`;
 
+/** Montant lisible : 10000 CDF -> "10 000 FC", 10 € -> "10 €". */
+export function money(v: string, cur: string) {
+  const n = Number(String(v).replace(/\s/g, "").replace(",", "."));
+  const num = Number.isFinite(n) && v.trim() !== "" ? n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") : v;
+  const c = cur === "CDF" ? "FC" : cur === "EUR" ? "€" : cur === "USD" ? "$" : cur;
+  return `${num} ${c}`;
+}
+
 /** Montant de la mensualité attendue, d'après les réglages du site. */
 export function monthlyFee(m: Pick<Member, "country" | "category">, s: (k: string) => string) {
   const fr = m.country === "FR";
   const v = s(fr ? (m.category === "effectif" ? "fee_fr_monthly" : "fee_fr_sym") : (m.category === "effectif" ? "fee_cd_monthly" : "fee_cd_sym"));
   const cur = fr ? "€" : (s("fee_cd_currency") || "USD");
   if (!v) return "";
-  return `${m.category === "effectif" ? "" : "minimum "}${v} ${cur}`;
+  return `${m.category === "effectif" ? "" : "minimum "}${money(v, cur)}`;
 }
 
 /** Mois de mensualité non déclarés, de la validation (ou du dernier paiement) jusqu'au mois en cours. */
