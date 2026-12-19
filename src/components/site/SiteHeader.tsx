@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu, Globe, User } from "lucide-react";
+import { FacebookLink } from "./Facebook";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2 2xl:ml-2">
           <div className="hidden md:block"><LangSwitch /></div>
+          <FacebookLink className="text-[#1877F2] hover:opacity-80" />
           <Button asChild variant="gold" size="sm" className="hidden sm:inline-flex"><Link to="/don">{t("nav.donate")}</Link></Button>
           {session ? (
             <Button asChild variant="outline" size="sm" className="hidden md:inline-flex">

@@ -4,6 +4,7 @@ import { Logo } from "./Logo";
 import { NAV } from "./SiteHeader";
 import { ContactLinks } from "./ContactLinks";
 import { Flag } from "./Flags";
+import { FacebookLink } from "./Facebook";
 
 export function SiteFooter() {
   const { t } = useI18n();
@@ -25,6 +26,7 @@ export function SiteFooter() {
         <div className="text-sm md:col-span-2">
           <p className="mb-3 flex items-center gap-2 font-semibold text-gold"><Flag country="CD" className="h-3.5 w-5 rounded-[2px]" /> Congo (RDC) · France <Flag country="FR" className="h-3.5 w-5 rounded-[2px]" /></p>
           <ContactLinks dark />
+          <FacebookLink withText className="mt-3 text-primary-foreground/80 hover:text-gold" />
         </div>
       </div>
       <div className="border-t border-primary-foreground/15">
