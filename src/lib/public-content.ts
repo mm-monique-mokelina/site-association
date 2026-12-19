@@ -6,8 +6,8 @@ export const PUBLIC_CONTENT: Record<string, Record<Lang,string>> = {
     "ln": "Kosangisa France mpe Kongo (RDC) mpo na kosalisa bana, bilenge, bamama ya bilenge mpe basi oyo balonaka ndunda na RDC bámikamba mpo na lobi na bango."
   },
   "home.intro": {
-    "fr": "Fondation de droit congolais, sans but lucratif, notre siège est à Kinshasa. Nos membres en France et au Congo (RDC) unissent leurs forces au service des familles congolaises.",
-    "en": "A non-profit foundation under Congolese law, based in Kinshasa. Our members in France and Congo (DRC) work together for Congolese families.",
+    "fr": "Fondation de droit congolais, sans but lucratif, notre siège est à Kinshasa. Nos membres en France et au Congo (RDC) unissent leurs forces au service des familles congolaises. Nous agissons pour la protection des filles-mères et des mineures, contre les violences basées sur le genre et les mariages précoces, pour l'alphabétisation et pour la microfinance solidaire.",
+    "en": "A non-profit foundation under Congolese law, based in Kinshasa. Our members in France and Congo (DRC) work together for Congolese families. We act to protect young mothers and minors, to fight gender-based violence and early marriage, and to support literacy and community microfinance.",
     "ln": "Lisangani oyo elukaka litomba te na mibeko ya Kongo (RDC), na biro monene na Kinshasa. Bato na biso na France mpe na Kongo (RDC) basangisaka makasi mpo na mabota ya Kongo (RDC)."
   },
   "home.public1_title": {
@@ -81,9 +81,9 @@ export const PUBLIC_CONTENT: Record<string, Record<Lang,string>> = {
     "ln": "Bato ya mosala basalisaka bana mpe bilenge, bamama ya bilenge mpe basi baloni ndunda."
   },
   "legal.text": {
-    "fr": "Éditeur : Fondation Monique Mokelina (FMM), association sans but lucratif de droit congolais en forme de fondation.\nSiège : Kinshasa, RDC.\nContact : m.mokelina@hotmail.com.\nHébergement : Lovable.",
-    "en": "Publisher: Monique Mokelina Foundation (FMM), a non-profit organisation under Congolese law.\nHeadquarters: Kinshasa, DRC.\nContact: m.mokelina@hotmail.com.\nHosting: Lovable.",
-    "ln": "Mobimisi: Fondation Monique Mokelina (FMM), lisangani oyo elukaka litomba te na mibeko ya Kongo (RDC).\nBiro monene: Kinshasa, RDC.\nKosolola: m.mokelina@hotmail.com.\nEsika ya site: Lovable."
+    "fr": "Éditeur : Fondation Monique Mokelina (FMM), association sans but lucratif de droit congolais en forme de fondation.\nSiège social : n° 31, avenue Refidji, quartier Salongo, commune de Kintambo, Kinshasa, RDC.\nContact : m.mokelina@hotmail.com.\nHébergement du site : Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis (netlify.com).\nHébergement des données : Supabase, Inc. (supabase.com), serveurs situés dans l'Union européenne (Francfort, Allemagne).",
+    "en": "Publisher: Monique Mokelina Foundation (FMM), a non-profit organisation under Congolese law.\nRegistered office: 31 avenue Refidji, Salongo, Kintambo, Kinshasa, DRC.\nContact: m.mokelina@hotmail.com.\nHosting: Netlify (website), Supabase (data, EU servers).",
+    "ln": "Mobimisi: Fondation Monique Mokelina (FMM), lisangani oyo elukaka litomba te na mibeko ya Kongo (RDC).\nBiro monene: n° 31, avenue Refidji, quartier Salongo, commune ya Kintambo, Kinshasa, RDC.\nKosolola: m.mokelina@hotmail.com.\nEsika ya site: Netlify (site), Supabase (données, Europe)."
   },
   "privacy.text": {
     "fr": "Vos données servent à répondre à vos demandes et à gérer votre adhésion. Les dossiers et documents sont confidentiels : seuls le membre concerné et les deux administrateurs peuvent les consulter. Les documents de la Fondation sont réservés aux administrateurs. Pour exercer vos droits d'accès, de rectification ou d'effacement, écrivez à m.mokelina@hotmail.com.",

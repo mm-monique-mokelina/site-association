@@ -28,7 +28,6 @@ export function LangSwitch() {
         className="rounded-md border bg-background px-2 py-1 text-sm">
         {LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
       </select>
-      {lang === "ln" && <span className="hidden text-xs text-muted-foreground lg:inline">({t("lang.reviewNote")})</span>}
     </div>
   );
 }

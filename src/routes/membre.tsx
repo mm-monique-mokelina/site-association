@@ -95,7 +95,7 @@ function PayFee({ member }: { member: Member }) {
   const x = useText();
   const { s } = useSiteData();
   const fr = member.country === "FR";
-  const cur = fr ? "EUR" : "USD";
+  const cur = fr ? "EUR" : (s("fee_cd_currency") || "USD");
   const sym = fr ? "€" : (s("fee_cd_currency") || "USD");
   const join = s(fr ? "fee_fr_join" : "fee_cd_join");
   const monthly = s(fr ? (member.category === "effectif" ? "fee_fr_monthly" : "fee_fr_sym") : (member.category === "effectif" ? "fee_cd_monthly" : "fee_cd_sym"));
@@ -152,7 +152,7 @@ function Pending({ member }: { member: Member }) {
       </section>
       <section className="space-y-4">
         {member.country === "FR" ? <BankInfo reference={`ADHESION-${member.last_name.toUpperCase()}`} /> : <MobileInfo />}
-        <PaypalPay amount={s(member.country === "FR" ? "fee_fr_join" : "fee_cd_join")} currency={member.country === "FR" ? "EUR" : "USD"} label={x("Payer mon adhésion avec PayPal", "Pay my membership with PayPal", "Kofuta bokoti na PayPal")} />
+        <PaypalPay amount={s(member.country === "FR" ? "fee_fr_join" : "fee_cd_join")} currency={member.country === "FR" ? "EUR" : (s("fee_cd_currency") || "USD")} label={x("Payer mon adhésion avec PayPal", "Pay my membership with PayPal", "Kofuta bokoti na PayPal")} />
       </section>
     </div>
   );

@@ -157,7 +157,7 @@ function Page() {
               <h2 className="text-2xl font-semibold text-primary">{x("Réglez votre adhésion", "Pay your membership", "Futa bokoti na yo")}</h2>
               <p>{x("Droit d'adhésion", "Membership fee", "Mbongo ya kokota")} : <strong>{fee(country === "FR" ? "fee_fr_join" : "fee_cd_join")}</strong></p>
               {country === "FR" ? <BankInfo reference={`ADHESION-${(info?.last_name ?? "").toUpperCase()}`} /> : <MobileInfo />}
-              <PaypalPay amount={s(country === "FR" ? "fee_fr_join" : "fee_cd_join")} currency={country === "FR" ? "EUR" : "USD"} label={x("Payer mon adhésion avec PayPal", "Pay my membership with PayPal", "Kofuta bokoti na PayPal")} />
+              <PaypalPay amount={s(country === "FR" ? "fee_fr_join" : "fee_cd_join")} currency={country === "FR" ? "EUR" : (s("fee_cd_currency") || "USD")} label={x("Payer mon adhésion avec PayPal", "Pay my membership with PayPal", "Kofuta bokoti na PayPal")} />
               {memberId ? (
                 <div className="rounded-xl border p-5"><h3 className="mb-3 font-semibold text-primary">{x("Déclarer mon paiement", "Declare my payment", "Koyebisa lifuti na ngai")}</h3><PaymentDeclare memberId={memberId} country={country} /></div>
               ) : (

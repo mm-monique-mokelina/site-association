@@ -64,8 +64,10 @@ export function PaypalButton() {
 }
 
 /** Bouton PayPal avec le montant déjà rempli (paypal.me/nom/10EUR). */
-export function PaypalPay({ amount, currency, label }: { amount?: string; currency: "EUR" | "USD"; label: string }) {
+export function PaypalPay({ amount, currency, label }: { amount?: string; currency: string; label: string }) {
   const { s } = useSiteData();
+  // PayPal n'accepte ni les francs congolais (CDF) ni les autres devises : pas de PayPal dans ce cas.
+  if (currency !== "EUR" && currency !== "USD") return null;
   const url = s("paypal_url").trim().replace(/\/+$/, "");
   if (!/^https:\/\//.test(url)) return null;
   const n = Number(String(amount ?? "").replace(",", "."));
